@@ -18,7 +18,6 @@ export interface Producto {
   fotos: string[];
   // La siguiente propiedad se puede derivar de 'fotos' en el componente si es necesario
   // imagenUrl?: string; 
-  caracteristicas?: string[]; // No está en el schema de backend
 }
 
 export interface Empresa {

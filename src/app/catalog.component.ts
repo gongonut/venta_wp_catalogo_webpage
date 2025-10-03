@@ -59,7 +59,7 @@ import { Empresa, Producto, Presentacion } from './interfaces'; // Importar desd
                         @for (pres of getPresentacionesArray(productoSeleccionado()!); track $index) {
                           <div class="flex justify-between items-center py-2">
                             <span class="text-gray-700">{{ pres.nombre }}</span>
-                            <span class="font-semibold text-gray-900">$ {{ pres.valor.precioventa?.toFixed(2) ?? 'No disponible' }}</span>
+                            <span class="font-semibold text-gray-900">$ {{ pres.valor.precioventa.toFixed(2) }}</span>
                             <span class="text-sm text-gray-500">(Stock: {{ pres.valor.existencia }})</span>
                           </div>
                         }
@@ -257,7 +257,7 @@ export class CatalogComponent {
     const codigo = this.empresa()?.code;
     if (codigo) {
       let carrito = this._carritoPorEmpresa.get(codigo) || [];
-      const index = carrito.findIndex(p => p._id === producto.id);
+      const index = carrito.findIndex(p => p.sku === producto.sku);
       if (index !== -1) {
         carrito.splice(index, 1);
         this._carritoPorEmpresa.set(codigo, [...carrito]);
@@ -269,7 +269,7 @@ export class CatalogComponent {
     const codigo = this.empresa()?.code;
     if (codigo) {
       let lista = this._listaDeseosPorEmpresa.get(codigo) || [];
-      if (!lista.some(p => p._id === producto.id)) {
+      if (!lista.some(p => p.sku === producto.sku)) {
         this._listaDeseosPorEmpresa.set(codigo, [...lista, producto]);
       }
     }
@@ -279,7 +279,7 @@ export class CatalogComponent {
     const codigo = this.empresa()?.code;
     if (codigo) {
       let lista = this._listaDeseosPorEmpresa.get(codigo) || [];
-      const index = lista.findIndex(p => p._id === producto.id);
+      const index = lista.findIndex(p => p.sku === producto.sku);
       if (index !== -1) {
         lista.splice(index, 1);
         this._listaDeseosPorEmpresa.set(codigo, [...lista]);
