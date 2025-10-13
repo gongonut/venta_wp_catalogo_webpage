@@ -10,7 +10,6 @@ export interface Producto {
   sku: string;
   nombreCorto: string;
   nombreLargo?: string;
-  descripcion?: string;
   precioVenta: number; 
   existencia: number; 
   presentacion?: Map<string, Presentacion>;

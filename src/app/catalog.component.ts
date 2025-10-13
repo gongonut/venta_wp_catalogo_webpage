@@ -1,9 +1,9 @@
-import { ChangeDetectionStrategy, Component, computed, signal, effect, inject, WritableSignal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, signal, effect, inject, WritableSignal, Signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
 import { EmpresaService } from './empresa.service';
-
-import { Empresa, Producto, Presentacion } from './interfaces'; // Importar desde el archivo central
+import { CartService } from './cart.service';
+import { Empresa, Producto, Presentacion } from './interfaces';
 
 @Component({
   selector: 'app-catalog',
@@ -14,23 +14,27 @@ import { Empresa, Producto, Presentacion } from './interfaces'; // Importar desd
         @switch (currentRoute()) {
           @case('home') {
             @if (empresa()) {
-              <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+              <div class="flex flex-wrap justify-center gap-6">
                 @for (producto of empresa()!.productos; track producto.sku) {
-                  <div class="bg-white rounded-xl shadow-lg overflow-hidden transition-transform transform hover:scale-105">
-                    <img [src]="producto.fotos && producto.fotos.length > 0 ? producto.fotos[0] : ''" [alt]="producto.nombreLargo || producto.nombreCorto" class="w-full h-48 object-cover rounded-t-xl">
-                    <div class="p-4">
-                      <h3 class="font-bold text-lg text-gray-900">{{ producto.nombreCorto }}</h3>
-                      <p class="text-gray-600 mt-2">{{ producto.descripcion }}</p>
-                      <!-- Lógica de Precio Actualizada -->
-                      <p class="text-xl font-semibold text-blue-600 mt-4">{{ getPrecioMostrado(producto) }}</p>
-                      <div class="flex justify-between items-center mt-4">
-                        <button (click)="navigateTo(empresa()?.code ?? '', 'product-detail', producto.sku)"
-                                class="bg-blue-500 text-white font-bold py-2 px-4 rounded-full hover:bg-blue-700 transition-colors duration-200 text-sm">
-                          Ver Detalle
-                        </button>
+                  <div class="bg-gray-100 shadow-md overflow-hidden flex flex-col" style="width: 12rem; height: 18rem;"> <!-- Ratio 4:6 -->
+                    <button (click)="navigateTo(empresa()?.code ?? '', 'product-detail', producto.sku)" class="aspect-square w-full block">
+                      <img [src]="producto.fotos && producto.fotos.length > 0 ? producto.fotos[0] : 'images/not_image.png'" [alt]="producto.nombreCorto" class="w-full h-full object-cover">
+                    </button>
+                    <div class="p-2 flex flex-col flex-grow justify-between">
+                      <h3 class="font-semibold text-xs text-gray-700">{{ producto.nombreCorto }}</h3>
+                      <div class="flex justify-between items-center">
+                        <p class="text-sm font-bold text-gray-800">{{ getPrecioMostrado(producto) }}</p>
                         <button (click)="agregarAlCarrito(producto)"
-                                class="bg-gray-200 text-gray-800 font-bold py-2 px-2 rounded-full hover:bg-gray-300 transition-colors duration-200 text-sm">
-                          <span class="material-icons">add_shopping_cart</span>
+                                [disabled]="isInCart(producto.sku)"
+                                class="p-1 rounded-full transition-colors duration-200"
+                                [class.bg-green-500]="isInCart(producto.sku)"
+                                [class.text-white]="isInCart(producto.sku)"
+                                [class.bg-gray-300]="!isInCart(producto.sku)"
+                                [class.text-gray-800]="!isInCart(producto.sku)"
+                                [class.hover:bg-gray-400]="!isInCart(producto.sku)">
+                          <span class="material-icons" style="font-size: 1rem;">
+                             {{ isInCart(producto.sku) ? 'check' : 'add_shopping_cart' }}
+                          </span>
                         </button>
                       </div>
                     </div>
@@ -45,12 +49,33 @@ import { Empresa, Producto, Presentacion } from './interfaces'; // Importar desd
           }
           @case('product-detail') {
             @if (productoSeleccionado()) {
-              <div class="bg-white rounded-xl shadow-lg p-8 flex flex-col md:flex-row gap-8">
-                <img [src]="productoSeleccionado()!.fotos && productoSeleccionado()!.fotos.length > 0 ? productoSeleccionado()!.fotos[0] : ''" [alt]="productoSeleccionado()!.nombreLargo || productoSeleccionado()!.nombreCorto" class="w-full md:w-1/2 rounded-lg shadow-md">
+              <div class="bg-white shadow-lg p-8 flex flex-col md:flex-row gap-8">
+                <div class="w-full md:w-1/2">
+                  <div class="relative">
+                    <img [src]="(productoSeleccionado()!.fotos && productoSeleccionado()!.fotos.length > 0 ? productoSeleccionado()!.fotos[imagenSeleccionadaIndex()] : 'images/not_image.png')" [alt]="productoSeleccionado()!.nombreLargo || productoSeleccionado()!.nombreCorto" class="w-full object-cover shadow-md">
+                    @if (productoSeleccionado()!.fotos && productoSeleccionado()!.fotos.length > 1) {
+                      <button (click)="imagenAnterior()" class="absolute top-1/2 left-2 transform -translate-y-1/2 bg-black bg-opacity-50 text-white p-2">
+                        &#10094;
+                      </button>
+                      <button (click)="siguienteImagen()" class="absolute top-1/2 right-2 transform -translate-y-1/2 bg-black bg-opacity-50 text-white p-2">
+                        &#10095;
+                      </button>
+                    }
+                  </div>
+                  @if (productoSeleccionado()!.fotos && productoSeleccionado()!.fotos.length > 1) {
+                    <div class="flex gap-2 mt-4 overflow-x-auto">
+                      @for (foto of productoSeleccionado()!.fotos; track $index) {
+                        <button (click)="seleccionarImagen($index)" class="w-20 h-20 flex-shrink-0">
+                          <img [src]="foto" [alt]="'Miniatura ' + ($index + 1)" class="w-full h-full object-cover" [class.border-2]="imagenSeleccionadaIndex() === $index" [class.border-blue-500]="imagenSeleccionadaIndex() === $index">
+                        </button>
+                      }
+                    </div>
+                  }
+                </div>
                 <div class="md:w-1/2">
-                  <h1 class="text-3xl font-bold text-gray-900">{{ productoSeleccionado()!.nombreLargo || productoSeleccionado()!.nombreCorto }}</h1>
-                  <p class="text-gray-600 mt-2 text-lg">{{ productoSeleccionado()!.descripcion }}</p>
-                  
+                  <h1 class="text-xl font-bold text-black">{{ productoSeleccionado()!.nombreCorto || productoSeleccionado()!.nombreCorto }}</h1>
+                  <h1 class="text-gray-900">{{ productoSeleccionado()!.nombreLargo || productoSeleccionado()!.nombreCorto }}</h1>
+                                    
                   <!-- Lógica de Precios y Presentaciones Actualizada -->
                   @if (productoSeleccionado()!.presentacion && getPresentacionesArray(productoSeleccionado()!).length > 0) {
                     <div class="mt-6">
@@ -76,12 +101,27 @@ import { Empresa, Producto, Presentacion } from './interfaces'; // Importar desd
                   
                   <div class="flex flex-col sm:flex-row gap-4 mt-8">
                     <button (click)="agregarAlCarrito(productoSeleccionado()!)"
-                            class="bg-blue-500 text-white font-bold py-3 px-6 rounded-full shadow-lg hover:bg-blue-700 transition-colors duration-200 flex-grow flex items-center justify-center">
-                      <span class="material-icons">add_shopping_cart</span>
+                            [disabled]="isInCart(productoSeleccionado()!.sku)"
+                            class="font-bold py-3 px-6 rounded-lg shadow-lg transition-colors duration-200 flex-grow flex items-center justify-center"
+                            [class.bg-green-500]="isInCart(productoSeleccionado()!.sku)"
+                            [class.text-white]="isInCart(productoSeleccionado()!.sku)"
+                            [class.bg-blue-500]="!isInCart(productoSeleccionado()!.sku)"
+                            [class.hover:bg-blue-700]="!isInCart(productoSeleccionado()!.sku)">
+                      <span class="material-icons">
+                        {{ isInCart(productoSeleccionado()!.sku) ? 'check' : 'add_shopping_cart' }}
+                      </span>
                     </button>
                     <button (click)="agregarAListaDeseos(productoSeleccionado()!)"
-                            class="bg-gray-200 text-gray-800 font-bold py-3 px-6 rounded-full shadow-lg hover:bg-gray-300 transition-colors duration-200 flex-grow flex items-center justify-center">
-                      <span class="material-icons">favorite</span>
+                            [disabled]="isInWishlist(productoSeleccionado()!.sku)"
+                            class="font-bold py-3 px-6 rounded-lg shadow-lg transition-colors duration-200 flex-grow flex items-center justify-center"
+                            [class.bg-pink-500]="isInWishlist(productoSeleccionado()!.sku)"
+                            [class.text-white]="isInWishlist(productoSeleccionado()!.sku)"
+                            [class.bg-gray-200]="!isInWishlist(productoSeleccionado()!.sku)"
+                            [class.text-gray-800]="!isInWishlist(productoSeleccionado()!.sku)"
+                            [class.hover:bg-gray-300]="!isInWishlist(productoSeleccionado()!.sku)">
+                      <span class="material-icons">
+                        {{ isInWishlist(productoSeleccionado()!.sku) ? 'favorite' : 'favorite_border' }}
+                      </span>
                     </button>
                   </div>
                 </div>
@@ -99,8 +139,8 @@ import { Empresa, Producto, Presentacion } from './interfaces'; // Importar desd
             } @else {
               <div class="space-y-4">
                 @for (item of itemsEnCarrito(); track item.sku) {
-                  <div class="flex items-center bg-white p-4 rounded-xl shadow-md">
-                    <img [src]="item.fotos && item.fotos.length > 0 ? item.fotos[0] : ''" [alt]="item.nombreLargo || item.nombreCorto" class="w-20 h-20 object-cover rounded-lg mr-4">
+                  <div class="flex items-center bg-white p-4 shadow-md">
+                    <img [src]="item.fotos && item.fotos.length > 0 ? item.fotos[0] : 'images/not_image.png'" [alt]="item.nombreLargo || item.nombreCorto" class="w-20 h-20 object-cover mr-4">
                     <div class="flex-grow">
                       <h3 class="font-bold text-lg">{{ item.nombreLargo || item.nombreCorto }}</h3>
                       <p class="text-gray-600">{{ getPrecioMostrado(item) }}</p>
@@ -121,8 +161,8 @@ import { Empresa, Producto, Presentacion } from './interfaces'; // Importar desd
             } @else {
               <div class="space-y-4">
                 @for (item of itemsEnListaDeseos(); track item.sku) {
-                  <div class="flex items-center bg-white p-4 rounded-xl shadow-md">
-                    <img [src]="item.fotos && item.fotos.length > 0 ? item.fotos[0] : ''" [alt]="item.nombreLargo || item.nombreCorto" class="w-20 h-20 object-cover rounded-lg mr-4">
+                  <div class="flex items-center bg-white p-4 shadow-md">
+                    <img [src]="item.fotos && item.fotos.length > 0 ? item.fotos[0] : 'images/not_image.png'" [alt]="item.nombreLargo || item.nombreCorto" class="w-20 h-20 object-cover mr-4">
                     <div class="flex-grow">
                       <h3 class="font-bold text-lg">{{ item.nombreLargo || item.nombreCorto }}</h3>
                       <p class="text-gray-600">{{ getPrecioMostrado(item) }}</p>
@@ -148,18 +188,23 @@ import { Empresa, Producto, Presentacion } from './interfaces'; // Importar desd
 })
 export class CatalogComponent {
   private empresaService = inject(EmpresaService);
+  private cartService = inject(CartService);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
 
   public empresa: WritableSignal<Empresa | null> = signal(null);
-  
-  private readonly _carritoPorEmpresa = new Map<string, Producto[]>();
-  private readonly _listaDeseosPorEmpresa = new Map<string, Producto[]>();
 
   public readonly currentRoute = signal('home');
   public readonly skuProducto = signal<string | null>(null);
+  public imagenSeleccionadaIndex = signal(0);
+
+  public itemsEnCarrito: Signal<Producto[]>;
+  public itemsEnListaDeseos: Signal<Producto[]>;
 
   constructor() {
+    this.itemsEnCarrito = signal([]);
+    this.itemsEnListaDeseos = signal([]);
+
     this.route.paramMap.subscribe(params => {
       const codigo = params.get('codigo');
       const page = params.get('page') || 'home';
@@ -170,7 +215,14 @@ export class CatalogComponent {
 
       if (codigo) {
         this.cargarEmpresa(codigo);
+        this.itemsEnCarrito = this.cartService.getCarritoParaEmpresa(codigo);
+        this.itemsEnListaDeseos = this.cartService.getListaDeseosParaEmpresa(codigo);
       }
+    });
+
+    effect(() => {
+      this.productoSeleccionado(); // Dependencia
+      this.imagenSeleccionadaIndex.set(0); // Resetear index al cambiar de producto
     });
   }
 
@@ -201,15 +253,35 @@ export class CatalogComponent {
     return null;
   });
 
-  public readonly itemsEnCarrito = computed(() => {
+  // --- Lógica de Estado de UI ---
+  public isInCart(sku: string): boolean {
     const codigo = this.empresa()?.code;
-    return codigo ? this._carritoPorEmpresa.get(codigo) || [] : [];
-  });
+    return this.cartService.isInCart(sku, codigo || '');
+  }
 
-  public readonly itemsEnListaDeseos = computed(() => {
+  public isInWishlist(sku: string): boolean {
     const codigo = this.empresa()?.code;
-    return codigo ? this._listaDeseosPorEmpresa.get(codigo) || [] : [];
-  });
+    return this.cartService.isInWishlist(sku, codigo || '');
+  }
+
+  // --- Lógica de Galería ---
+  seleccionarImagen(index: number): void {
+    this.imagenSeleccionadaIndex.set(index);
+  }
+
+  imagenAnterior(): void {
+    const totalFotos = this.productoSeleccionado()?.fotos?.length ?? 0;
+    if (totalFotos > 1) {
+      this.imagenSeleccionadaIndex.update(i => (i === 0 ? totalFotos - 1 : i - 1));
+    }
+  }
+
+  siguienteImagen(): void {
+    const totalFotos = this.productoSeleccionado()?.fotos?.length ?? 0;
+    if (totalFotos > 1) {
+      this.imagenSeleccionadaIndex.update(i => (i + 1) % totalFotos);
+    }
+  }
 
   // --- Lógica de Navegación y Precios ---
 
@@ -248,42 +320,28 @@ export class CatalogComponent {
   public agregarAlCarrito(producto: Producto) {
     const codigo = this.empresa()?.code;
     if (codigo) {
-      let carrito = this._carritoPorEmpresa.get(codigo) || [];
-      this._carritoPorEmpresa.set(codigo, [...carrito, producto]);
+      this.cartService.agregarAlCarrito(producto, codigo);
     }
   }
 
   public eliminarDelCarrito(producto: Producto) {
     const codigo = this.empresa()?.code;
     if (codigo) {
-      let carrito = this._carritoPorEmpresa.get(codigo) || [];
-      const index = carrito.findIndex(p => p.sku === producto.sku);
-      if (index !== -1) {
-        carrito.splice(index, 1);
-        this._carritoPorEmpresa.set(codigo, [...carrito]);
-      }
+      this.cartService.eliminarDelCarrito(producto, codigo);
     }
   }
 
   public agregarAListaDeseos(producto: Producto) {
     const codigo = this.empresa()?.code;
     if (codigo) {
-      let lista = this._listaDeseosPorEmpresa.get(codigo) || [];
-      if (!lista.some(p => p.sku === producto.sku)) {
-        this._listaDeseosPorEmpresa.set(codigo, [...lista, producto]);
-      }
+      this.cartService.agregarAListaDeseos(producto, codigo);
     }
   }
 
   public eliminarDeListaDeseos(producto: Producto) {
     const codigo = this.empresa()?.code;
     if (codigo) {
-      let lista = this._listaDeseosPorEmpresa.get(codigo) || [];
-      const index = lista.findIndex(p => p.sku === producto.sku);
-      if (index !== -1) {
-        lista.splice(index, 1);
-        this._listaDeseosPorEmpresa.set(codigo, [...lista]);
-      }
+      this.cartService.eliminarDeListaDeseos(producto, codigo);
     }
   }
 }

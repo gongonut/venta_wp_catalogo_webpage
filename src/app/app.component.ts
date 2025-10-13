@@ -1,7 +1,8 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, Signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterOutlet } from '@angular/router';
 import { EmpresaService } from './empresa.service';
+import { CartService } from './cart.service';
 
 @Component({
   selector: 'app-root',
@@ -30,14 +31,24 @@ import { EmpresaService } from './empresa.service';
               <a href="javascript:void(0);" class="text-gray-600 hover:text-blue-600 transition-colors duration-200">
                 Inicio
               </a>
-              <a href="javascript:void(0);" class="text-gray-600 hover:text-blue-600 transition-colors duration-200">
+              <a href="javascriptvoid(0);" class="text-gray-600 hover:text-blue-600 transition-colors duration-200">
                 Categorías
               </a>
-              <a href="javascript:void(0);" class="text-gray-600 hover:text-blue-600 transition-colors duration-200">
+              <a href="javascript:void(0);" class="relative text-gray-600 hover:text-blue-600 transition-colors duration-200">
                 <span class="material-icons">shopping_cart</span>
+                @if (cartAndWishlistTotals()?.totalCarrito) {
+                  <span class="absolute -top-1 -right-2 bg-red-500 text-white rounded-full text-xs w-4 h-4 flex items-center justify-center">
+                    {{ cartAndWishlistTotals()?.totalCarrito }}
+                  </span>
+                }
               </a>
-              <a href="javascript:void(0);" class="text-gray-600 hover:text-blue-600 transition-colors duration-200">
+              <a href="javascript:void(0);" class="relative text-gray-600 hover:text-blue-600 transition-colors duration-200">
                 <span class="material-icons">favorite_border</span>
+                @if (cartAndWishlistTotals()?.totalDeseos) {
+                  <span class="absolute -top-1 -right-2 bg-pink-500 text-white rounded-full text-xs w-4 h-4 flex items-center justify-center">
+                    {{ cartAndWishlistTotals()?.totalDeseos }}
+                  </span>
+                }
               </a>
           </div>
         </div>
@@ -76,8 +87,21 @@ import { EmpresaService } from './empresa.service';
 })
 export class App {
   private empresaService = inject(EmpresaService);
-  // Obtenemos la empresa directamente de la señal del servicio
+  private cartService = inject(CartService);
+
   public empresa = this.empresaService.currentEmpresa.asReadonly();
+  
+  public cartAndWishlistTotals: Signal<{ totalCarrito: number; totalDeseos: number; } | undefined>;
+
+  constructor() {
+    this.cartAndWishlistTotals = computed(() => {
+      const code = this.empresa()?.code;
+      if (code) {
+        return this.cartService.getComputedTotalForEmpresa(code)();
+      }
+      return { totalCarrito: 0, totalDeseos: 0 };
+    });
+  }
 }
 
 
