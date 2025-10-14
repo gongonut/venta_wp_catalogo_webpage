@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { RouterOutlet } from '@angular/router';
 import { EmpresaService } from './empresa.service';
 import { CartService } from './cart.service';
+import { FilterStateService } from './filter-state.service'; // Importar
 
 @Component({
   selector: 'app-root',
@@ -28,12 +29,26 @@ import { CartService } from './cart.service';
           
           <!-- Navegación (simplificada, el componente de catálogo maneja el resto) -->
           <div class="flex-grow flex justify-center space-x-6 mt-4 md:mt-0">
-              <a href="javascript:void(0);" class="text-gray-600 hover:text-blue-600 transition-colors duration-200">
+              <a href="javascript:void(0);" (click)="selectCategory(null)" class="text-gray-600 hover:text-blue-600 transition-colors duration-200">
                 Inicio
               </a>
-              <a href="javascriptvoid(0);" class="text-gray-600 hover:text-blue-600 transition-colors duration-200">
-                Categorías
-              </a>
+              <!-- Menú de Categorías Dinámico -->
+              <div class="relative group">
+                <a href="javascript:void(0);" class="text-gray-600 hover:text-blue-600 transition-colors duration-200 flex items-center">
+                  Categorías
+                  @if (categorias().length > 0) {
+                    <span class="material-icons text-sm">expand_more</span>
+                  }
+                </a>
+                @if (categorias().length > 0) {
+                  <div class="absolute left-0 mt-2 w-48 bg-white rounded-md shadow-lg opacity-0 group-hover:opacity-100 transition-opacity duration-200 z-50">
+                    <a (click)="selectCategory(null)" href="javascript:void(0);" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 font-bold">Todas</a>
+                    @for (categoria of categorias(); track categoria) {
+                      <a (click)="selectCategory(categoria)" href="javascript:void(0);" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">{{ categoria }}</a>
+                    }
+                  </div>
+                }
+              </div>
               <a href="javascript:void(0);" class="relative text-gray-600 hover:text-blue-600 transition-colors duration-200">
                 <span class="material-icons">shopping_cart</span>
                 @if (cartAndWishlistTotals()?.totalCarrito) {
@@ -88,8 +103,10 @@ import { CartService } from './cart.service';
 export class App {
   private empresaService = inject(EmpresaService);
   private cartService = inject(CartService);
+  private filterStateService = inject(FilterStateService); // Inyectar
 
   public empresa = this.empresaService.currentEmpresa.asReadonly();
+  public categorias = computed(() => this.empresa()?.categorias ?? []);
   
   public cartAndWishlistTotals: Signal<{ totalCarrito: number; totalDeseos: number; } | undefined>;
 
@@ -101,6 +118,11 @@ export class App {
       }
       return { totalCarrito: 0, totalDeseos: 0 };
     });
+  }
+
+  // Método para seleccionar categoría
+  selectCategory(category: string | null): void {
+    this.filterStateService.selectedCategory.set(category);
   }
 }
 

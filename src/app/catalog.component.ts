@@ -4,6 +4,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { EmpresaService } from './empresa.service';
 import { CartService } from './cart.service';
 import { Empresa, Producto, Presentacion } from './interfaces';
+import { FilterStateService } from './filter-state.service';
 
 @Component({
   selector: 'app-catalog',
@@ -15,7 +16,7 @@ import { Empresa, Producto, Presentacion } from './interfaces';
           @case('home') {
             @if (empresa()) {
               <div class="flex flex-wrap justify-center gap-6">
-                @for (producto of empresa()!.productos; track producto.sku) {
+                @for (producto of filteredProducts(); track producto.sku) {
                   <div class="bg-gray-100 shadow-md overflow-hidden flex flex-col" style="width: 12rem; height: 18rem;"> <!-- Ratio 4:6 -->
                     <button (click)="navigateTo(empresa()?.code ?? '', 'product-detail', producto.sku)" class="aspect-square w-full block">
                       <img [src]="producto.fotos && producto.fotos.length > 0 ? producto.fotos[0] : 'images/not_image.png'" [alt]="producto.nombreCorto" class="w-full h-full object-cover">
@@ -191,6 +192,7 @@ export class CatalogComponent {
   private cartService = inject(CartService);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
+  private filterStateService = inject(FilterStateService);
 
   public empresa: WritableSignal<Empresa | null> = signal(null);
 
@@ -200,6 +202,15 @@ export class CatalogComponent {
 
   public itemsEnCarrito: Signal<Producto[]>;
   public itemsEnListaDeseos: Signal<Producto[]>;
+
+  public readonly filteredProducts = computed(() => {
+    const category = this.filterStateService.selectedCategory();
+    const prods = this.empresa()?.productos ?? [];
+    if (!category) {
+      return prods;
+    }
+    return prods.filter(p => p.categoria === category);
+  });
 
   constructor() {
     this.itemsEnCarrito = signal([]);
