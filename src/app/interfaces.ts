@@ -1,5 +1,10 @@
 // --- Interfaces de Datos Centralizadas ---
 
+export interface CartItem {
+  producto: Producto;
+  cantidad: number;
+}
+
 export interface Presentacion {
   precioventa: number;
   existencia: number;
@@ -42,4 +47,6 @@ export interface Empresa {
   saludoDespedida?: string;
   categorias?: string[];
   productos: Producto[];
+  cuenta?: string; // Cuenta destino Bancolombia
+  tipoCuenta?: 'AH' | 'CC'; // Tipo de cuenta Bancolombia
 }

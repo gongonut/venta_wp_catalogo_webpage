@@ -5,6 +5,7 @@ import { EmpresaService } from './empresa.service';
 import { CartService } from './cart.service';
 import { Empresa, Producto, Presentacion } from './interfaces';
 import { FilterStateService } from './filter-state.service';
+import { RouteStateService } from './route-state.service';
 
 @Component({
   selector: 'app-catalog',
@@ -85,8 +86,21 @@ import { FilterStateService } from './filter-state.service';
                         @for (pres of getPresentacionesArray(productoSeleccionado()!); track $index) {
                           <div class="flex justify-between items-center py-2">
                             <span class="text-gray-700">{{ pres.nombre }}</span>
-                            <span class="font-semibold text-gray-900">$ {{ pres.valor.precioventa.toFixed(2) }}</span>
-                            <span class="text-sm text-gray-500">(Stock: {{ pres.valor.existencia }})</span>
+                            <div class="flex items-center gap-4">
+                                <span class="font-semibold text-gray-900">$ {{ pres.valor.precioventa.toFixed(2) }}</span>
+                                <button (click)="agregarPresentacionAlCarrito(productoSeleccionado()!, pres)"
+                                        [disabled]="isPresentationInCart(productoSeleccionado()!.sku, pres.nombre)"
+                                        class="p-1 rounded-full transition-colors duration-200"
+                                        [class.bg-green-500]="isPresentationInCart(productoSeleccionado()!.sku, pres.nombre)"
+                                        [class.text-white]="isPresentationInCart(productoSeleccionado()!.sku, pres.nombre)"
+                                        [class.bg-gray-300]="!isPresentationInCart(productoSeleccionado()!.sku, pres.nombre)"
+                                        [class.text-gray-800]="!isPresentationInCart(productoSeleccionado()!.sku, pres.nombre)"
+                                        [class.hover:bg-gray-400]="!isPresentationInCart(productoSeleccionado()!.sku, pres.nombre)">
+                                  <span class="material-icons" style="font-size: 1rem;">
+                                     {{ isPresentationInCart(productoSeleccionado()!.sku, pres.nombre) ? 'check' : 'add_shopping_cart' }}
+                                  </span>
+                                </button>
+                            </div>
                           </div>
                         }
                       </div>
@@ -101,17 +115,19 @@ import { FilterStateService } from './filter-state.service';
                   
                   
                   <div class="flex flex-col sm:flex-row gap-4 mt-8">
-                    <button (click)="agregarAlCarrito(productoSeleccionado()!)"
-                            [disabled]="isInCart(productoSeleccionado()!.sku)"
-                            class="font-bold py-3 px-6 rounded-lg shadow-lg transition-colors duration-200 flex-grow flex items-center justify-center"
-                            [class.bg-green-500]="isInCart(productoSeleccionado()!.sku)"
-                            [class.text-white]="isInCart(productoSeleccionado()!.sku)"
-                            [class.bg-blue-500]="!isInCart(productoSeleccionado()!.sku)"
-                            [class.hover:bg-blue-700]="!isInCart(productoSeleccionado()!.sku)">
-                      <span class="material-icons">
-                        {{ isInCart(productoSeleccionado()!.sku) ? 'check' : 'add_shopping_cart' }}
-                      </span>
-                    </button>
+                    @if (!productoSeleccionado()!.presentacion || getPresentacionesArray(productoSeleccionado()!).length === 0) {
+                      <button (click)="agregarAlCarrito(productoSeleccionado()!)"
+                              [disabled]="isInCart(productoSeleccionado()!.sku)"
+                              class="font-bold py-3 px-6 rounded-lg shadow-lg transition-colors duration-200 flex-grow flex items-center justify-center"
+                              [class.bg-green-500]="isInCart(productoSeleccionado()!.sku)"
+                              [class.text-white]="isInCart(productoSeleccionado()!.sku)"
+                              [class.bg-blue-500]="!isInCart(productoSeleccionado()!.sku)"
+                              [class.hover:bg-blue-700]="!isInCart(productoSeleccionado()!.sku)">
+                        <span class="material-icons">
+                          {{ isInCart(productoSeleccionado()!.sku) ? 'check' : 'add_shopping_cart' }}
+                        </span>
+                      </button>
+                    }
                     <button (click)="agregarAListaDeseos(productoSeleccionado()!)"
                             [disabled]="isInWishlist(productoSeleccionado()!.sku)"
                             class="font-bold py-3 px-6 rounded-lg shadow-lg transition-colors duration-200 flex-grow flex items-center justify-center"
@@ -193,6 +209,7 @@ export class CatalogComponent {
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   private filterStateService = inject(FilterStateService);
+  private routeStateService = inject(RouteStateService);
 
   public empresa: WritableSignal<Empresa | null> = signal(null);
 
@@ -224,10 +241,10 @@ export class CatalogComponent {
       this.currentRoute.set(page);
       this.skuProducto.set(sku);
 
+      this.routeStateService.isProductDetail.set(page === 'product-detail');
+
       if (codigo) {
         this.cargarEmpresa(codigo);
-        this.itemsEnCarrito = this.cartService.getCarritoParaEmpresa(codigo);
-        this.itemsEnListaDeseos = this.cartService.getListaDeseosParaEmpresa(codigo);
       }
     });
 
@@ -328,6 +345,29 @@ export class CatalogComponent {
 
   // --- Lógica de Carrito y Lista de Deseos ---
 
+  public isPresentationInCart(productoSku: string, presentacionNombre: string): boolean {
+    const compositeSku = `${productoSku}-${presentacionNombre}`;
+    const codigo = this.empresa()?.code;
+    return this.cartService.isInCart(compositeSku, codigo || '');
+  }
+
+  public agregarPresentacionAlCarrito(producto: Producto, presentacion: {nombre: string, valor: Presentacion}) {
+    const codigo = this.empresa()?.code;
+    if (codigo) {
+      const productoPresentacion: Producto = {
+        ...producto,
+        sku: `${producto.sku}-${presentacion.nombre}`,
+        nombreCorto: `${producto.nombreCorto} (${presentacion.nombre})`,
+        nombreLargo: `${producto.nombreLargo} (${presentacion.nombre})`,
+        precioVenta: presentacion.valor.precioventa,
+        existencia: presentacion.valor.existencia,
+        presentacion: undefined, // Evita presentaciones anidadas
+        fotos: producto.fotos,
+      };
+      this.cartService.agregarAlCarrito(productoPresentacion, codigo);
+    }
+  }
+
   public agregarAlCarrito(producto: Producto) {
     const codigo = this.empresa()?.code;
     if (codigo) {
@@ -338,7 +378,7 @@ export class CatalogComponent {
   public eliminarDelCarrito(producto: Producto) {
     const codigo = this.empresa()?.code;
     if (codigo) {
-      this.cartService.eliminarDelCarrito(producto, codigo);
+      this.cartService.eliminarDelCarrito(producto.sku, codigo);
     }
   }
 
@@ -356,3 +396,4 @@ export class CatalogComponent {
     }
   }
 }
+

@@ -1,14 +1,19 @@
 import { ChangeDetectionStrategy, Component, computed, inject, Signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { RouterOutlet } from '@angular/router';
+import { Router, RouterOutlet } from '@angular/router';
 import { EmpresaService } from './empresa.service';
 import { CartService } from './cart.service';
-import { FilterStateService } from './filter-state.service'; // Importar
+import { FilterStateService } from './filter-state.service';
+import { ModalService } from './modal.service';
+import { ShoppingCartComponent } from './shopping-cart.component';
+import { WishlistComponent } from './wishlist.component';
+import { ModalComponent } from './modal.component';
+import { RouteStateService } from './route-state.service';
 
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [CommonModule, RouterOutlet],
+  imports: [CommonModule, RouterOutlet, ModalComponent],
   template: `
     <div class="min-h-screen bg-gray-50 flex flex-col font-sans">
       
@@ -29,6 +34,12 @@ import { FilterStateService } from './filter-state.service'; // Importar
           
           <!-- Navegación (simplificada, el componente de catálogo maneja el resto) -->
           <div class="flex-grow flex justify-center space-x-6 mt-4 md:mt-0">
+            @if (isProductDetail()) {
+              <a href="javascript:void(0);" (click)="goBack()" class="text-gray-600 hover:text-blue-600 transition-colors duration-200 flex items-center">
+                <span class="material-icons">arrow_back</span>
+                Volver al listado
+              </a>
+            } @else {
               <a href="javascript:void(0);" (click)="selectCategory(null)" class="text-gray-600 hover:text-blue-600 transition-colors duration-200">
                 Inicio
               </a>
@@ -49,7 +60,8 @@ import { FilterStateService } from './filter-state.service'; // Importar
                   </div>
                 }
               </div>
-              <a href="javascript:void(0);" class="relative text-gray-600 hover:text-blue-600 transition-colors duration-200">
+            }
+              <a href="javascript:void(0);" (click)="openCart()" class="relative text-gray-600 hover:text-blue-600 transition-colors duration-200">
                 <span class="material-icons">shopping_cart</span>
                 @if (cartAndWishlistTotals()?.totalCarrito) {
                   <span class="absolute -top-1 -right-2 bg-red-500 text-white rounded-full text-xs w-4 h-4 flex items-center justify-center">
@@ -57,7 +69,7 @@ import { FilterStateService } from './filter-state.service'; // Importar
                   </span>
                 }
               </a>
-              <a href="javascript:void(0);" class="relative text-gray-600 hover:text-blue-600 transition-colors duration-200">
+              <a href="javascript:void(0);" (click)="openWishlist()" class="relative text-gray-600 hover:text-blue-600 transition-colors duration-200">
                 <span class="material-icons">favorite_border</span>
                 @if (cartAndWishlistTotals()?.totalDeseos) {
                   <span class="absolute -top-1 -right-2 bg-pink-500 text-white rounded-full text-xs w-4 h-4 flex items-center justify-center">
@@ -91,6 +103,7 @@ import { FilterStateService } from './filter-state.service'; // Importar
       </footer>
 
     </div>
+    <app-modal></app-modal>
   `,
   styles: `
     :host {
@@ -103,7 +116,12 @@ import { FilterStateService } from './filter-state.service'; // Importar
 export class App {
   private empresaService = inject(EmpresaService);
   private cartService = inject(CartService);
-  private filterStateService = inject(FilterStateService); // Inyectar
+  private filterStateService = inject(FilterStateService);
+  private modalService = inject(ModalService);
+  private routeStateService = inject(RouteStateService);
+  private router = inject(Router);
+
+  public isProductDetail = this.routeStateService.isProductDetail.asReadonly();
 
   public empresa = this.empresaService.currentEmpresa.asReadonly();
   public categorias = computed(() => this.empresa()?.categorias ?? []);
@@ -120,13 +138,29 @@ export class App {
     });
   }
 
-  // Método para seleccionar categoría
   selectCategory(category: string | null): void {
     this.filterStateService.selectedCategory.set(category);
   }
+
+  openCart(): void {
+    debugger;
+    this.modalService.open(ShoppingCartComponent);
+  }
+
+  openWishlist(): void {
+    debugger;
+    this.modalService.open(WishlistComponent);
+  }
+
+  goBack(): void {
+    const code = this.empresa()?.code;
+    if (code) {
+      this.router.navigate([code, 'home']);
+    }
+  }
 }
 
-
+// --- IGNORE ---
 /*
 cd "c:\Users\Juan Carlos\Documents\proyectos\venta-wp-catalogo\webpage-catalog"
 ng serve --port 4203
