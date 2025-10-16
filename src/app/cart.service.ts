@@ -105,6 +105,16 @@ export class CartService {
     this.saveStateToLocalStorage();
   }
 
+  public limpiarCarrito(codigoEmpresa: string) {
+    if (!codigoEmpresa) return;
+    this._carritoPorEmpresa.update(currentMap => {
+      const newMap = new Map(currentMap);
+      newMap.set(codigoEmpresa, []);
+      return newMap;
+    });
+    this.saveStateToLocalStorage();
+  }
+
   public getCarritoParaEmpresa(codigoEmpresa: string) {
     return computed(() => this._carritoPorEmpresa().get(codigoEmpresa) || []);
   }
